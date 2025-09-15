@@ -570,6 +570,53 @@ function loadTasksTable() {
     });
 }
 
+// Helper function to get assigned user names for display
+function getAssignedUserNames(itemId) {
+    try {
+        const assignment = getAssignment(itemId);
+        
+        // If no assignment exists, default to "All Users" for backward compatibility
+        if (!assignment) {
+            return "All Users";
+        }
+        
+        // If assigned to all users
+        if (assignment.assignedUsers.includes('all')) {
+            return "All Users";
+        }
+        
+        // Get user names for specific assignments
+        const users = JSON.parse(localStorage.getItem('registeredUsers') || '[]');
+        const currentUser = JSON.parse(localStorage.getItem('currentUser') || '{}');
+        
+        // Add demo user and current user to lookup
+        const allUsers = [
+            { name: 'Demo User', email: 'user@demo.com' },
+            ...users,
+            currentUser
+        ];
+        
+        const assignedUserNames = assignment.assignedUsers.map(email => {
+            const user = allUsers.find(u => u.email === email);
+            return user ? user.name : email.split('@')[0]; // Fallback to email prefix
+        }).filter(name => name); // Remove empty names
+        
+        // Format display based on number of users
+        if (assignedUserNames.length === 0) {
+            return "All Users";
+        } else if (assignedUserNames.length === 1) {
+            return assignedUserNames[0];
+        } else if (assignedUserNames.length <= 3) {
+            return assignedUserNames.join(', ');
+        } else {
+            return `${assignedUserNames[0]} +${assignedUserNames.length - 1} others`;
+        }
+    } catch (error) {
+        console.error('Error getting assigned user names:', error);
+        return "All Users"; // Safe fallback
+    }
+}
+
 // Create task table row
 function createTaskRow(taskId, task) {
     const row = document.createElement('tr');
@@ -595,6 +642,9 @@ function createTaskRow(taskId, task) {
         ? 'Completed (no date)' 
         : 'Not completed';
     
+    // Get assigned user names dynamically
+    const assignedUsers = getAssignedUserNames(taskId);
+    
     row.innerHTML = `
         <td>
             <div class="task-title-cell">
@@ -602,7 +652,7 @@ function createTaskRow(taskId, task) {
                 ${task.description ? `<div class="task-description-preview">${task.description.substring(0, 60)}${task.description.length > 60 ? '...' : ''}</div>` : ''}
             </div>
         </td>
-        <td>John Doe</td>
+        <td>${assignedUsers}</td>
         <td>${priorityBadge}</td>
         <td>${statusBadge}</td>
         <td>${dueDate}</td>
@@ -710,9 +760,12 @@ function createDocumentRow(docId, doc) {
     const docType = doc.type || 'PDF';
     const userResponse = doc.userResponse || 'No response yet';
     
+    // Get assigned user names dynamically
+    const assignedUsers = getAssignedUserNames(docId);
+    
     row.innerHTML = `
         <td>${doc.title || 'Untitled Document'}</td>
-        <td>John Doe</td>
+        <td>${assignedUsers}</td>
         <td>${docType}</td>
         <td>${statusBadge}</td>
         <td>${uploadDate}</td>
@@ -1167,7 +1220,7 @@ function viewTaskDetails(taskId) {
                                         </div>
                                         <div>
                                             <strong style="color: #495057;">Assigned User:</strong><br>
-                                            <span style="color: #212529;">John Doe</span>
+                                            <span style="color: #212529;">${getAssignedUserNames(taskId)}</span>
                                         </div>
                                     </div>
                                     ${task.userResponse ? `
